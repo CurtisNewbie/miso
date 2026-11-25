@@ -508,13 +508,13 @@ import (
     "github.com/curtisnewbie/miso/errs"
 )
 
-err := dbquery.NewQuery(rail, mysql.GetMySQL()).Transaction(func(tx *dbquery.Query) error {
+err := dbquery.RunTransaction(rail, mysql.GetMySQL(), func(qry func() *dbquery.Query) error {
     // Transaction operations
-    if _, err := tx.Table("users").Create(&user); err != nil {
+    if _, err := qry().Table("users").Create(&user); err != nil {
         return err
     }
 
-    if _, err := tx.Table("profiles").Create(&profile); err != nil {
+    if _, err := qry().Table("profiles").Create(&profile); err != nil {
         return err
     }
 
@@ -526,7 +526,13 @@ if err != nil {
 }
 ```
 
+`RunTransaction` hands the callback a getter: each `qry()` call returns a `*dbquery.Query` bound to the
+transaction's connection, and the transaction commits when the callback returns nil.
+
 ### Manual Transaction
+
+`dbquery.Query` has no `Begin`/`Commit`/`Rollback`. Take the `*gorm.DB` handle yourself and pass it
+into `NewQuery` for each statement:
 
 ```go
 import (
@@ -535,24 +541,22 @@ import (
     "github.com/curtisnewbie/miso/errs"
 )
 
-tx := dbquery.NewQuery(rail, mysql.GetMySQL()).Begin()
-defer func() {
-    if r := recover(); r != nil {
-        tx.Rollback()
-    }
-}()
+tx := mysql.GetMySQL().Begin()
+if tx.Error != nil {
+    return errs.Wrapf(tx.Error, "failed to begin transaction")
+}
 
-if _, err := tx.Table("users").Create(&user); err != nil {
+if _, err := dbquery.NewQuery(rail, tx).Table("users").Create(&user); err != nil {
     tx.Rollback()
     return errs.Wrapf(err, "failed to create user")
 }
 
-if _, err := tx.Table("profiles").Create(&profile); err != nil {
+if _, err := dbquery.NewQuery(rail, tx).Table("profiles").Create(&profile); err != nil {
     tx.Rollback()
     return errs.Wrapf(err, "failed to create profile")
 }
 
-if err := tx.Commit(); err != nil {
+if err := tx.Commit().Error; err != nil {
     return errs.Wrapf(err, "failed to commit transaction")
 }
 ```
@@ -640,6 +644,14 @@ func ListUsers(rail miso.Rail, req ListUsersReq) (miso.PageRes[ListUsersRes], er
         Scan(rail, req.Paging)
 }
 ```
+
+`Scan` runs the count and the page query **concurrently, on two pooled connections** — one goroutine
+per query (`async.Run`). It must not be handed a transaction handle: the `*gorm.DB` inside a
+`dbquery.RunTransaction` callback, or any `db.Begin()` handle, carries one connection, so whichever
+query loses the buffer fails intermittently with `busy buffer` — or with `commands out of sync. Did
+you run multiple statements at once?` when the packets desync. To keep the count and the page in one
+transaction, so they agree, run them one after the other on that handle: `Count()` for the total,
+then `Offset`/`Limit` + `Scan` for the rows.
 
 ### IterateAllByOffset
 
