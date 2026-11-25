@@ -71,6 +71,16 @@ The tables shown below list all configuration that you can tune. You can also re
 | mode.production              | whether production mode is turned on                                        | true          |
 | config.extra.files           | extra config files that should be loaded                                    |               |
 
+## Asyncq Configuration
+
+| property                | description                                                    | default value |
+| ----------------------- | -------------------------------------------------------------- | ------------- |
+| asyncq.enabled          | enable the asyncq Redis task queue                             | false         |
+| asyncq.concurrency      | number of concurrent workers, 0 uses asynq's CPU-count default | 0             |
+| asyncq.queues           | comma-separated queue name:priority entries                    | default:1     |
+| asyncq.strict-priority  | serve queues strictly by priority                              | false         |
+| asyncq.shutdown-timeout | max time to drain in-flight tasks on shutdown                  | 8s            |
+
 ## Consul Configuration
 
 | property                                   | description                                                                        | default value      |

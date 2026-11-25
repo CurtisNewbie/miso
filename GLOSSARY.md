@@ -5,7 +5,10 @@ The async utility package gives services a way to run work off the caller's goro
 ## Language
 
 **Task**:
-A function that produces a value and an error when run off the caller's goroutine. _Avoid_: job, work item, closure.
+A function that produces a value and an error when run off the caller's goroutine. It runs in the current process and completes one future. _Avoid_: job, work item, closure.
+
+**Queued task**:
+A unit of work handed to the `middleware/asyncq` package and run later by an asynq worker, with its own type, payload, retry count and queue. A queued task crosses a process boundary through Redis and may run more than once, so it is not the async utility's **Task**, which runs in the current process and produces one result. _Avoid_: job, async task, work item.
 
 **Future**:
 The handle to a task's eventual result. It is completed exactly once, and every reader observes that one result. _Avoid_: promise, result handle.
