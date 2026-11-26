@@ -1,6 +1,6 @@
 ---
 name: miso
-description: "Use the miso Go framework for backend microservices. Use when working with the miso framework (https://github.com/curtisnewbie/miso) for: (1) Creating new microservices with component-based architecture, (2) Implementing RESTful APIs with Gin integration, (3) Database operations with GORM, (4) Configuration management with Viper, (5) Error handling with structured MisoErr types, (6) Distributed tracing via Rail context, (7) Distributed tasks with cron scheduling, (8) Bootstrap lifecycle management, (9) Service discovery and middleware integration, (10) Health checks and monitoring, (11) Performance profiling with pprof/FlightRecorder, (12) Request validation, (13) Caching strategies, (14) Kafka messaging, (15) RabbitMQ messaging and event bus, (16) Utility middleware (crypto, JWT, expr, Lua, money, ZooKeeper), (17) Util packages (atom.Time, json, strutil, slutil, retry, randutil, async, osutil, testutil, flags, excel, copyutil), (18) HTTP reverse proxy (HttpProxy) with filter pipelines, config-driven dynamic access filters (whitelist, bearer/basic/remote auth), WebSocket access control, (19) Redis task queues with asyncq (producer/consumer split, trace envelope)"
+description: "Use the miso Go framework for backend microservices. Use when a project imports github.com/curtisnewbie/miso, or when working on miso components, endpoints, or framework conventions."
 ---
 
 # Miso Framework
@@ -20,23 +20,47 @@ miso is a Go framework for building microservices with:
 - **Error Handling** - Structured error types with context and stack traces
 - **HTTP Client** - Service discovery and HTTP client utilities
 
+## Layering
+
+A miso service has three layers. The project's existing convention picks the package names, so
+read the tree before adding a package: a new file belongs beside the code it resembles, not in a
+directory this skill names.
+
+- **Web / API layer** — the HTTP surface: route registration, the `// misoapi-http: ...`
+  comment, handler functions, and usually the request/response DTOs. Common homes are
+  `internal/web` and a root `api` package that only holds DTOs.
+- **Domain layer** — also called business or operation layer: the code that does the actual
+  work, organized by domain rather than by technical role. `internal/order` owns everything an
+  order does (create, update, cancel); `internal/storage` owns storage. Exported functions take
+  `rail miso.Rail` and their dependencies (`db *gorm.DB`) as parameters instead of reaching for
+  globals.
+- **Data layer** — queries and repositories. Two styles, both common:
+  - a dedicated data-access package (`internal/repo`, `internal/dal`, `internal/ds`, ...) that
+    the domain layer depends on;
+  - repositories inside the domain package (`order_repository.go`,
+    `order_item_repository.go`), so the package owns its own queries.
+
+  Follow whichever style the project already uses. Mixing both in one project is the mistake,
+  not either choice.
+
+Keep handlers thin: decode the request, resolve the caller, call one domain function, return its
+result. Business rules live in the domain layer even when the data layer is a separate package.
+
 ## Project Layout
 
-`main.go` is the only file at the root; every other package lives under `internal/`:
+`main.go` calls `miso.BootstrapServer(os.Args)` and holds nothing else. misogen scaffolds:
 
 ```
-main.go                 // only server.BootstrapServer()
-internal/server/        // bootstrap wiring: callbacks, hooks, listeners
-internal/config/        // prop constants, defaults, config structs
-internal/web/           // gin handlers, PrepareWebServer
-internal/repo/          // persistence
-internal/domain/        // domain logic
-internal/<feature>/     // one package per feature
+internal/server/    // bootstrap wiring: callbacks, hooks, listeners
+internal/config/    // prop constants, defaults, config structs
+internal/web/       // route registration, PrepareWebServer
+internal/repo/      // data access, for the separate-package style
+internal/domain/    // domain logic
 ```
 
-`internal/server/server.go` registers the lifecycle callbacks and calls
-`miso.BootstrapServer(os.Args)`; `main.go` holds nothing else. misogen scaffolds this layout —
-see [cmd-tools.md](references/cmd-tools.md).
+`internal/repo` and `internal/domain` are empty placeholders. A small service usually collapses
+them into one package per domain directly under `internal/`, data access included. A root `api`
+package for DTOs is also common. See [cmd-tools.md](references/cmd-tools.md).
 
 ## Quick Reference
 
