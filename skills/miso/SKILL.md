@@ -97,6 +97,9 @@ package for DTOs is also common. See [cmd-tools.md](references/cmd-tools.md).
 **Health Checks:** [health-checks.md](references/health-checks.md)
 - Health indicators, status monitoring
 
+**Deployment (plain binary):** [deployment.md](references/deployment.md)
+- `appctl` start/stop/restart/status by pidfile, graceful SIGTERM shutdown with timeout, detached logs, atomic binary replacement
+
 **Validation:** [validation.md](references/validation.md)
 - Struct validation rules, custom error messages, recursive validation
 
