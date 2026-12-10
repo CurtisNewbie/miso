@@ -197,97 +197,10 @@ Framework automatically converts `MisoErr` to JSON responses:
 
 ## Validation
 
-miso provides built-in struct validation using the `valid` tag (preferred) or `validation` tag (deprecated).
-
-### Basic Usage
-
-```go
-type CreateUserReq struct {
-    Name  string `json:"name" valid:"notEmpty"`
-    Email string `json:"email" valid:"notEmpty"`
-    Age   int    `json:"age" valid:"positive"`
-}
-
-func CreateUser(inb *miso.Inbound, req CreateUserReq) (CreateUserRes, error) {
-    if err := miso.Validate(req); err != nil {
-        if ve, ok := err.(*miso.ValidationError); ok {
-            return errs.Wrapf(err, "validation failed: %s", ve.Error())
-        }
-        return errs.Wrapf(err, "validation failed")
-    }
-    // ...
-}
-```
-
-### Available Validation Rules
-
-| Rule | Description | Example |
-|------|-------------|---------|
-| `notEmpty` | Non-empty string, array, slice, or map | `valid:"notEmpty"` or `valid:"notEmpty:Name is required"` |
-| `notNil` | Non-nil pointer, slice, map, or func | `valid:"notNil"` |
-| `maxLen` | Maximum length of string, array, or slice | `valid:"maxLen:100"` |
-| `positive` | Greater than zero (int or string) | `valid:"positive"` |
-| `positiveOrZero` | Greater than or equal to zero | `valid:"positiveOrZero"` |
-| `negative` | Less than zero | `valid:"negative"` |
-| `negativeOrZero` | Less than or equal to zero | `valid:"negativeOrZero"` |
-| `notZero` | Not equal to zero | `valid:"notZero"` |
-| `member` | Must be one of the specified values (string only) | `valid:"member:PUBLIC\|PROTECTED\|PRIVATE"` |
-| `validated` | Validate nested struct/slice recursively | `valid:"validated"` |
-| `trim` | Automatically trim string values before validation | `valid:"trim"` |
-
-### Multiple Rules
-
-Combine multiple rules with commas:
-
-```go
-type User struct {
-    Name  string `valid:"trim,notEmpty"`
-    Email string `valid:"trim,notEmpty,maxLen:255"`
-    Age   int    `valid:"positiveOrZero"`
-    Role  string `valid:"member:ADMIN\|USER\|GUEST"`
-}
-
-type CreateUserReq struct {
-    User  *User  `valid:"notNil,validated"`
-}
-```
-
-### Validation Error
-
-When validation fails, a `ValidationError` is returned with:
-
-```go
-type ValidationError struct {
-    Field               string // Field name
-    Rule                string // Rule that failed
-    ValidationMsg       string // Default validation message
-    CustomValidationMsg string // Custom message (e.g., from `notEmpty:Custom message"`)
-}
-
-func (ve *ValidationError) Error() string {
-    if ve.CustomValidationMsg != "" {
-        return ve.CustomValidationMsg
-    }
-    return ve.Field + " " + ve.ValidationMsg
-}
-```
-
-### Inline Validation in API Handlers
-
-For automatic validation in API handlers, use the `valid` tag directly on request struct fields. miso's server validates inbound requests automatically when `server.validate.request.enabled=true` (default).
-
-```go
-type LoginReq struct {
-    Username string `json:"username" valid:"trim,notEmpty"`
-    Password string `json:"password" valid:"notEmpty"`
-}
-
-func Login(inb *miso.Inbound, req LoginReq) (LoginRes, error) {
-    // No manual validation needed - miso validates automatically
-    // If validation fails, an error is returned before this function runs
-    // ...
-}
-```
+Declare rules with `valid` struct tags (`validation` is the deprecated tag). The server validates
+inbound requests automatically when `server.validate.request.enabled=true` (default);
+`miso.Validate(req)` validates manually and returns a `*miso.ValidationError`. Rules, messages,
+and recursive validation live in [validation.md](validation.md).
 
 ## Error Code Conventions
 

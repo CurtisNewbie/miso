@@ -377,31 +377,7 @@ misocurl
 ### Version Migration Workflow
 
 ```bash
-# Update miso version
-go get github.com/curtisnewbie/miso@latest
-
-# Apply patches
-misopatch
-
-# Run go mod tidy
+go get github.com/curtisnewbie/miso@latest   # update version
+misopatch                                    # apply patches
 go mod tidy
-```
-
-### Configuration Documentation Workflow
-
-```bash
-# Define props with comments
-# In internal/config/prop.go
-
-// misoconfig-section: General
-const (
-    // misoconfig-prop: app name | myapp
-    PropAppName = "app.name"
-)
-
-// misoconfig-default-start
-// misoconfig-default-end
-
-# Generate documentation
-misoconfig
 ```

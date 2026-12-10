@@ -8,18 +8,14 @@ Request validation framework for ensuring data integrity and providing meaningfu
 - Validation Rules
 - Combining Rules
 - Custom Error Messages
-- Parameterized Rules
 - Validation Errors
-- Advanced Examples
 - Validation Flow
-- Best Practices
 - Validation Rules Reference
 - Integration with misoapi
-- Testing Validation
 
 ## Overview
 
-Miso provides a declarative validation system using struct tags. Validation automatically runs before handler execution, ensuring invalid requests are rejected early with clear error messages.
+Miso provides a declarative validation system using struct tags. Validation automatically runs before handler execution, ensuring invalid requests are rejected early with clear error messages. Declare rules on the request DTO at the API boundary — the service layer receives already-validated input.
 
 ## Basic Usage
 
@@ -31,9 +27,9 @@ Add `valid` tags to struct fields:
 type CreateUserReq struct {
     Name     string `json:"name" valid:"notEmpty:Name is required"`
     Email    string `json:"email" valid:"notEmpty:Email is required"`
-    Age      int    `json:"age" valid:"positive:Age must be positive"`
+    Age      int    `json:"age" valid:"positive"`
     Type     string `json:"type" valid:"member:ADMIN|USER|GUEST"`
-    Bio      string `json:"bio" valid:"maxLen:500:Bio cannot exceed 500 characters"`
+    Bio      string `json:"bio" valid:"maxLen:500"`
 }
 ```
 
@@ -70,17 +66,19 @@ func TestValidate(t *testing.T) {
 }
 ```
 
+Pass the struct value. `miso.Validate` expects a struct; a pointer panics inside reflection.
+
 ## Validation Rules
 
 ### notEmpty
 
-Field must not be empty (zero value for type):
+Field must not be empty. For strings, blank means empty or whitespace-only (`IsBlankStr`).
+Supports string, array, slice and map — other kinds are not inspected:
 
 ```go
 type Req struct {
     Name   string `valid:"notEmpty"`
     Items  []int  `valid:"notEmpty"`  // Slice must not be empty
-    Count  int    `valid:"notEmpty"`  // Must be != 0
     Config map[string]string `valid:"notEmpty"`  // Map must not be empty
 }
 ```
@@ -97,13 +95,13 @@ type Req struct {
 
 ### positive
 
-Numeric value must be > 0 (supports int types and string that can be parsed as int):
+Numeric value must be > 0 (supported kinds are int types and string that can be parsed as int;
+a float field is not checked):
 
 ```go
 type Req struct {
-    Price int     `valid:"positive"`
-    Count float64 `valid:"positive"`
-    Age   string  `valid:"positive"`  // String must be a positive integer
+    Price int    `valid:"positive"`
+    Age   string `valid:"positive"`  // String must be a positive integer
 }
 ```
 
@@ -175,7 +173,10 @@ type Req struct {
 
 ### trim
 
-Trim whitespace from string before validation:
+Trim whitespace from string before validation. It mutates only a settable value: a top-level field
+bound by the framework is trimmed, and so is the pointee of a `*string` anywhere. A plain `string`
+inside a nested struct or slice is not trimmed, and `miso.Validate` called on a struct value trims
+nothing — trim the input yourself on that path:
 
 ```go
 type Req struct {
@@ -185,7 +186,9 @@ type Req struct {
 
 ### validated
 
-Recursively validate nested struct or pointer (also validates each element of slices/arrays):
+Recursively validate a nested struct, pointer, slice, or array. The framework's bound requests are
+addressable, so array fields validate; `miso.Validate` on a struct value panics on an array field
+(`slice of unaddressable array`), so prefer a slice when validating manually:
 
 ```go
 type CreateUserReq struct {
@@ -216,28 +219,22 @@ Rules are validated in order. If a rule fails, subsequent rules for that field a
 
 ## Custom Error Messages
 
-Add custom error messages after the rule:
+Only `notEmpty` and `notNil` read the text after the rule as a custom message:
 
 ```go
 type Req struct {
     Name  string `valid:"notEmpty:Please provide your name"`
     Email string `valid:"notEmpty:Email address is required"`
-    Age   int    `valid:"positive:Age must be a positive number"`
-    Bio   string `valid:"maxLen:500:Bio cannot exceed 500 characters"`
+    Age   int    `valid:"positive"`
+    Bio   string `valid:"maxLen:500"`
 }
 ```
 
-## Parameterized Rules
-
-Some rules accept parameters in the format `[RULE_NAME]:[PARAM]`:
-
-```go
-type Req struct {
-    Name    string `valid:"maxLen:100"`           // Maximum 100 characters
-    Count   int    `valid:"member:1|2|3|4|5"`     // Must be 1, 2, 3, 4, or 5
-    Status  string `valid:"member:A|B|C"`         // Must be A, B, or C
-}
-```
+Every other rule takes a **parameter**, not a message: `positive` takes none, `maxLen` takes the
+number, `member` takes the `A|B|C` list. Appending a message to a parameterized rule breaks the
+parameter — `valid:"maxLen:500:too long"` leaves `maxLen` with `500:too long`, which fails to
+parse as an integer, so the length check is skipped silently. For custom text on those rules,
+inspect the returned `*ValidationError` (`Field`, `Rule`) and map it yourself.
 
 ## Validation Errors
 
@@ -246,13 +243,13 @@ When validation fails, the handler receives an error with the first validation f
 ```json
 {
   "errorCode": "XXXX",
-  "msg": "name must not be empty",
+  "msg": "Name must not be empty",
   "error": true,
   "data": null
 }
 ```
 
-The message includes the field name and the validation reason. When using custom error messages, the custom message is used instead:
+The message includes the Go field name and the validation reason. For `notEmpty` and `notNil`, the custom message is used instead — and it replaces the whole message, so a nested field's parent path is not prefixed:
 
 ```go
 type Req struct {
@@ -261,79 +258,29 @@ type Req struct {
 // Error message: "Name is required"
 ```
 
+`miso.Validate` returns a `*miso.ValidationError` with `Field`, `Rule`, `ValidationMsg` and
+`CustomValidationMsg` — type-assert to read them programmatically.
+
 ### Multiple Validation Failures
 
-Currently, only the first validation failure is returned. To see all validation errors, you can manually validate:
+`miso.Validate` stops at the first failure: within a struct it keeps one `*ValidationError` and
+returns as soon as a field fails, and inside a value it stops at that value's first failing rule.
+There is no aggregate error type, so validate pieces yourself and collect the messages:
 
 ```go
-func CreateUser(inb *miso.Inbound, req CreateUserReq) (CreateUserRes, error) {
-    // Manual validation for detailed errors
-    if err := miso.Validate(req); err != nil {
-        // Handle validation error
-        return CreateUserRes{}, err
+var msgs []string
+for i, item := range req.Items {
+    if err := miso.Validate(item); err != nil {
+        msgs = append(msgs, fmt.Sprintf("items[%d]: %v", i, err))
     }
-    // Handler implementation
+}
+if err := miso.Validate(req.Address); err != nil {
+    msgs = append(msgs, fmt.Sprintf("address: %v", err))
 }
 ```
 
-## Advanced Examples
-
-### Nested Struct Validation
-
-```go
-type CreateUserReq struct {
-    Name    string  `valid:"notEmpty"`
-    Address Address `valid:"validated"`  // Recursively validate Address
-}
-
-type Address struct {
-    Street  string `valid:"notEmpty"`
-    City    string `valid:"notEmpty"`
-    ZipCode string `valid:"maxLen:10"`
-}
-```
-
-### Slice/Array Element Validation
-
-The `validated` rule also validates each element of slices and arrays:
-
-```go
-type CreateOrderReq struct {
-    Items []OrderItem `valid:"validated"`  // Validates each OrderItem
-}
-
-type OrderItem struct {
-    ProductID string `valid:"notEmpty"`
-    Quantity  int    `valid:"positive"`
-}
-```
-
-### Optional Nested Fields
-
-```go
-type UpdateUserReq struct {
-    ID      string    `valid:"notEmpty"`
-    Profile *Profile  `valid:"notNil,validated"`  // Must not be nil, then validate
-}
-
-type Profile struct {
-    Bio  string `valid:"maxLen:500"`
-    Age  int    `valid:"positive"`
-}
-```
-
-### Complex Validation
-
-```go
-type OrderReq struct {
-    ProductID    string  `valid:"notEmpty"`
-    Quantity     int     `valid:"positive"`
-    Price        float64 `valid:"positiveOrZero"`
-    DiscountCode string  `valid:"trim,member:PROMO10|PROMO20|"`  // Trim and check membership
-    Shipping     Address `valid:"validated"`
-    Billing      Address `valid:"validated"`
-}
-```
+Each call still reports only that value's first failure, so full per-field feedback means
+hand-written checks.
 
 ## Validation Flow
 
@@ -342,63 +289,12 @@ type OrderReq struct {
 3. **First Failure**: If any validation fails, error is returned immediately
 4. **Handler Execution**: If all validations pass, handler is called with validated data
 
-## Best Practices
-
-### 1. Use Descriptive Error Messages
-
-```go
-// Good
-type Req struct {
-    Email string `valid:"notEmpty:Please provide a valid email address"`
-}
-
-// Bad
-type Req struct {
-    Email string `valid:"notEmpty"`  // Generic message
-}
-```
-
-### 2. Order Rules by Specificity
-
-```go
-// Good - Check length first, then notEmpty
-type Req struct {
-    Name string `valid:"maxLen:100,notEmpty:Name is required"`
-}
-
-// Works the same but conceptually clearer
-type Req struct {
-    Name string `valid:"notEmpty,maxLen:100"`
-}
-```
-
-### 3. Use Trim for String Inputs
-
-```go
-type Req struct {
-    Name string `valid:"trim,notEmpty"`  // Trim whitespace before checking
-    Bio  string `valid:"trim,maxLen:500"`  // Trim before checking length
-}
-```
-
-### 4. Validate at API Boundaries
-
-Always validate at the API handler level, not in service layer:
-
-```go
-// Good - Validate in handler
-func CreateUser(inb *miso.Inbound, req CreateUserReq) (CreateUserRes, error) {
-    // req is validated by framework
-    return userService.Create(req), nil
-}
-```
-
 ## Validation Rules Reference
 
 | Rule | Description | Parameters | Supported Types |
 |------|-------------|------------|-----------------|
-| `notEmpty` | Field must not be empty | None | string, array, slice, map |
-| `notNil` | Pointer must not be nil | None | pointer, slice, map, func |
+| `notEmpty` | Field must not be empty | Optional message | string, array, slice, map |
+| `notNil` | Pointer must not be nil | Optional message | pointer, slice, map, func |
 | `notZero` | Field must not be zero value | None | int types, string |
 | `positive` | Value must be > 0 | None | int types, string |
 | `positiveOrZero` | Value must be >= 0 | None | int types, string |
@@ -424,34 +320,6 @@ func CreateUser(inb *miso.Inbound, req CreateUserReq) (CreateUserRes, error) {
 type CreateUserReq struct {
     Name  string `json:"name" valid:"notEmpty:Name is required"`
     Email string `json:"email" valid:"notEmpty:Email is required"`
-    Age   int    `json:"age" valid:"positive:Age must be positive"`
-}
-```
-
-## Testing Validation
-
-Test validation logic in isolation:
-
-```go
-func TestValidation(t *testing.T) {
-    tests := []struct {
-        name    string
-        req     CreateUserReq
-        wantErr bool
-    }{
-        {"valid", CreateUserReq{Name: "John", Email: "john@example.com"}, false},
-        {"empty name", CreateUserReq{Name: "", Email: "john@example.com"}, true},
-        {"empty email", CreateUserReq{Name: "John", Email: ""}, true},
-        {"negative age", CreateUserReq{Name: "John", Email: "john@example.com", Age: -1}, true},
-    }
-
-    for _, tt := range tests {
-        t.Run(tt.name, func(t *testing.T) {
-            err := miso.Validate(tt.req)
-            if (err != nil) != tt.wantErr {
-                t.Errorf("Validate() error = %v, wantErr %v", err, tt.wantErr)
-            }
-        })
-    }
+    Age   int    `json:"age" valid:"positive"`
 }
 ```

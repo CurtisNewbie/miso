@@ -50,13 +50,13 @@ err := miso.NewClient(rail, "lb:target-service-name/api/users").
 	Get().
 	Json(&res)
 
-// Equivalent to using EnableServiceDiscovery:
+// Same discovery resolution as EnableServiceDiscovery:
 // miso.NewClient(rail, "/api/users").
 //     EnableServiceDiscovery("target-service-name").
 //     Get()
 ```
 
-The "lb:" prefix automatically enables service discovery and extracts the service name from the URL, making it more concise.
+The "lb:" prefix automatically enables service discovery and extracts the service name from the URL, making it more concise. `NewDynClient` does the same resolution and additionally turns on tracing and `Require2xx()`.
 
 ## Service Registration
 
@@ -74,35 +74,10 @@ The registration includes:
 
 ## Service Discovery Flow
 
-```go
-// 1. Service registration happens automatically during bootstrap
-// No code needed if configuration is set correctly
-
-// 2a. Discover and call another service using NewDynClient
-// Second parameter is the relative URL path
-// Third parameter is the service name to resolve
-var res ApiResponse
-err := miso.NewDynClient(rail, "/api/users", "other-service").
-	Get().
-	Json(&res)
-
-// 2b. Alternatively, use "lb:" prefix with NewClient
-// Format: lb:SERVICE_NAME/path
-err = miso.NewClient(rail, "lb:other-service/api/users").
-	Get().
-	Json(&res)
-
-// 3. The client resolves "other-service" to available endpoints
-//    - Queries the service registry (Nacos/Consul)
-//    - Filters healthy instances
-//    - Selects an instance (load balancing)
-//    - Makes the HTTP request
-
-// 4. Instance changes are automatically tracked
-//    - New instances are discovered
-//    - Failed instances are removed
-//    - Changes trigger server change listeners
-```
+Registration happens automatically during bootstrap (L4), so no code is needed when the
+configuration is set. A discovery client then queries the registry, filters healthy instances,
+selects one (load balancing) and makes the request; instance changes are tracked automatically
+and trigger `SubscribeServerChanges` listeners.
 
 ## Health Checks
 
@@ -145,7 +120,7 @@ consul:
 ```
 
 Metadata is automatically included with:
-- Registration time (`service.register_time`)
+- Registration time (`miso-register_time`)
 - Service ID (Consul)
 - IP address and port
 
@@ -164,9 +139,10 @@ miso.SubscribeServerChanges(rail, "service-name", func() {
 ### Fetch Service Instances Directly
 
 ```go
-// Get server list and query for a specific service
-serverList := miso.GetServerList()
-servers := serverList.ListServers(rail, "service-name")
+// Get server list and query for a specific service. GetServerList may return nil.
+if serverList := miso.GetServerList(); serverList != nil {
+    servers := serverList.ListServers(rail, "service-name")
+}
 
 // Select a random server
 server, err := miso.SelectAnyServer(rail, "service-name")
@@ -176,19 +152,10 @@ server, err := miso.SelectAnyServer(rail, "service-name")
 
 ```go
 // Subscribe to a service (automatically done when using HTTP client)
-serverList := miso.GetServerList()
-err := serverList.Subscribe(rail, "service-name")
+if serverList := miso.GetServerList(); serverList != nil {
+    err := serverList.Subscribe(rail, "service-name")
+}
 ```
-
-## Best Practices
-
-1. **Use descriptive service names** - Choose clear, consistent names across services
-2. **Configure health checks** - Ensure health endpoints return accurate status
-3. **Set appropriate timeouts** - Balance responsiveness with stability
-4. **Monitor service health** - Use registry dashboards to track instance status
-5. **Handle service unavailability** - Implement fallback logic for when services are down
-6. **Use metadata for versioning** - Track service versions in metadata for A/B testing
-7. **Test deregistration** - Verify graceful shutdown works correctly
 
 ## Reference Files
 

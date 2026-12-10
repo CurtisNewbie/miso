@@ -17,7 +17,7 @@ Database operations with GORM integration in miso framework.
 - Raw SQL
 - Error Handling
 - Pagination
-- Database Configuration Properties
+- Managed MySQL Connections
 
 miso framework provides two database middleware packages:
 
@@ -125,16 +125,20 @@ func init() {
 
 ```go
 // INSERT: created_by and trace_id are automatically set
-err := dbquery.NewQuery(rail, mysql.GetMySQL()).
+if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
     Table("users").
-    Insert(user)
+    Create(user); err != nil {
+    return errs.Wrapf(err, "failed to create user")
+}
 
 // UPDATE: updated_by and trace_id are automatically set
-err := dbquery.NewQuery(rail, mysql.GetMySQL()).
+if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
     Table("users").
     Eq("id", userID).
     Set("name", "New Name").
-    Update()
+    Update(); err != nil {
+    return errs.Wrapf(err, "failed to update user")
+}
 ```
 
 ## Recommended Default DDL Schema
@@ -255,7 +259,7 @@ import (
 )
 
 var users []User
-if err := dbquery.NewQuery(rail, mysql.GetMySQL()).Table("users").Scan(&users); err != nil {
+if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).Table("users").Scan(&users); err != nil {
     return errs.Wrapf(err, "failed to fetch users")
 }
 ```
@@ -264,7 +268,7 @@ if err := dbquery.NewQuery(rail, mysql.GetMySQL()).Table("users").Scan(&users); 
 
 ```go
 var user User
-err := dbquery.NewQuery(rail, mysql.GetMySQL()).
+_, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
     Table("users").
     Where("id = ?", userID).
     Scan(&user)
@@ -364,19 +368,16 @@ if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).Table("users").Create(&use
 
 ## Update Operations
 
+`Set` accumulates SET columns and `Update()` executes them, returning rows affected. `UpdateAny()` is the error-only variant. With no `Set`/`SetCols` call, `Update()` returns `(0, nil)` and runs nothing.
+
 ### Update Single Field
 
 ```go
-import (
-    "github.com/curtisnewbie/miso/middleware/mysql"
-    "github.com/curtisnewbie/miso/middleware/dbquery"
-    "github.com/curtisnewbie/miso/errs"
-)
-
 if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
     Table("users").
     Where("id = ?", userID).
-    Update("email", "new@example.com"); err != nil {
+    Set("email", "new@example.com").
+    Update(); err != nil {
     return errs.Wrapf(err, "failed to update user email")
 }
 ```
@@ -387,10 +388,9 @@ if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
 if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
     Table("users").
     Where("id = ?", userID).
-    Update(map[string]interface{}{
-        "name":  "John Updated",
-        "email": "john.updated@example.com",
-    }); err != nil {
+    Set("name", "John Updated").
+    Set("email", "john.updated@example.com").
+    Update(); err != nil {
     return errs.Wrapf(err, "failed to update user")
 }
 ```
@@ -400,11 +400,14 @@ if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
 ```go
 dbquery.NewQuery(rail, mysql.GetMySQL()).
     Table("users").
-    Where("status = ?", "active").
-    Update("last_login", time.Now())
+    Eq("status", "active").
+    Set("last_login", atom.Now()).
+    Update()
 ```
 
 ### Updates from Struct
+
+`SetCols` maps struct fields to columns, but always name the columns — an unnamed partial struct writes every field (see below). Field names or `gorm:"column"` aliases both match.
 
 ```go
 type UpdateUserReq struct {
@@ -416,7 +419,8 @@ updates := UpdateUserReq{Name: "New Name", Email: "new@example.com"}
 dbquery.NewQuery(rail, mysql.GetMySQL()).
     Table("users").
     Where("id = ?", userID).
-    Update(updates)
+    SetCols(updates, "name", "email").
+    UpdateAny()
 ```
 
 ### SetCols Updates
@@ -476,7 +480,7 @@ if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
 
 // When querying, exclude soft-deleted records
 var users []User
-if err := dbquery.NewQuery(rail, mysql.GetMySQL()).
+if _, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
     Table("users").
     IsNull("deleted_at").
     Ne("deleted", true).
@@ -584,10 +588,16 @@ dbquery.NewQuery(rail, mysql.GetMySQL()).
 
 ### Execute Raw SQL
 
+`Raw` only stages the statement; add a finisher to run it. Use `ExecSQL` for DML that returns no
+rows:
+
 ```go
-dbquery.NewQuery(rail, mysql.GetMySQL()).
-    Raw("UPDATE users SET status = ? WHERE id = ?", "active", userID)
+err := dbquery.ExecSQL(rail, mysql.GetMySQL(),
+    "UPDATE users SET status = ? WHERE id = ?", "active", userID)
 ```
+
+`Raw(...)` followed by `Scan(...)` runs a query and fills a destination; `Raw` alone executes
+nothing.
 
 ## Error Handling
 
@@ -598,7 +608,7 @@ import (
 )
 
 var user User
-err := dbquery.NewQuery(rail, mysql.GetMySQL()).
+_, err := dbquery.NewQuery(rail, mysql.GetMySQL()).
     Table("users").
     Where("id = ?", userID).
     Scan(&user)
@@ -739,32 +749,12 @@ func ListRecords(rail miso.Rail, forEachPage func(v []Record) error) error {
 }
 ```
 
-## Database Configuration Properties
+`IterateAllByOffset2` resumes with `col1 >= last1 AND col2 > last2`, so it only covers the
+composite cursor correctly when `col2` increases as `col1` increases. Rows where `col1` advanced
+while `col2` went backwards are skipped. If the two columns are not monotonic together, page on
+one unique column instead.
 
-### MySQL Configuration
-
-```yaml
-mysql:
-  enabled: true
-  user: root
-  password: secret
-  database: mydb
-  host: localhost
-  port: 3306
-```
-
-For complete configuration options, see [config.md](https://github.com/CurtisNewbie/miso/blob/main/doc/config.md).
-
-### SQLite Configuration
-
-```yaml
-sqlite:
-  file: /path/to/database.db
-```
-
-For complete configuration options, see [config.md](https://github.com/CurtisNewbie/miso/blob/main/doc/config.md).
-
-### Managed MySQL Connections
+## Managed MySQL Connections
 
 You can configure multiple MySQL connections:
 

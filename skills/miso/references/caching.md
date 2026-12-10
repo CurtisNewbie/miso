@@ -48,39 +48,7 @@ func MyHandler(inb *miso.Inbound) {
 }
 ```
 
-### Usage Pattern
-
-```go
-// Use as local variable for single-operation caching
-// Benefit: Cache results that are reused multiple times within one operation
-func GetUsersWithOrders(userIDs []string) ([]UserWithOrders, error) {
-    // Create cache for this operation - avoids loading same user multiple times
-    cache := miso.NewLocalCache[User]()
-
-    var result []UserWithOrders
-    for _, userID := range userIDs {
-        // Cache prevents redundant DB calls if same user appears multiple times
-        user, err := cache.Get(fmt.Sprintf("user:%s", userID), func(key string) (User, error) {
-            return db.GetUser(userID)
-        })
-        if err != nil {
-            return nil, err
-        }
-
-        orders, err := db.GetOrdersByUser(userID)
-        if err != nil {
-            return nil, err
-        }
-
-        result = append(result, UserWithOrders{User: user, Orders: orders})
-    }
-
-    // Cache is discarded after function ends - appropriate for short-lived use
-    return result, nil
-}
-```
-
-**Important:** `LocalCache` should not be a long-lived object. Create new instances as needed for individual operations.
+**Important:** `LocalCache` is not a long-lived object — create a new instance per operation.
 
 ## LocalCacheV2
 
@@ -414,64 +382,7 @@ err := userCache.DelAll(rail)
 
 ## Best Practices
 
-### 1. Choose Right Cache Type
-
-```go
-// Simple, short-lived cache
-func GetConfig() (*Config, error) {
-    cache := miso.NewLocalCache[Config]()
-    return cache.Get("config", loadConfig)
-}
-
-// In-memory with TTL
-func GetUser(id string) (*User, error) {
-    cache := miso.NewTTLCache[User](5*time.Minute, 1000)
-    return cache.Get(id, loadUser)
-}
-
-// Distributed cache
-var sessionCache = redis.NewRCache[Session]("session", redis.RCacheConfig{
-    Exp: 30 * time.Minute,
-})
-
-func GetSession(token string) (*Session, error) {
-    return sessionCache.GetValElse(rail, token, loadSession)
-}
-```
-
-### 2. Handle Cache Misses Gracefully
-
-```go
-import "github.com/curtisnewbie/miso/errs"
-
-user, ok := cache.Get(id, func() (*User, bool) {
-    user, err := loadUserFromDB(id)
-    if err != nil {
-        rail.Errorf("Failed to load user: %v", err)
-        return nil, false  // Don't cache failures
-    }
-    return user, true
-})
-
-if !ok {
-    return nil, errs.NewErrfCode("USER_NOT_FOUND", "User does not exist")
-}
-```
-
-### 3. Use Appropriate TTL
-
-```go
-// User data - moderate TTL (5-10 min)
-userCache := miso.NewTTLCache[User](5*time.Minute, 10000)
-
-// Config data - longer TTL (1 hour)
-configCache := miso.NewTTLCache[Config](1*time.Hour, 100)
-
-// Session data - short TTL (30 min)
-sessionCache := miso.NewTTLCache[Session](30*time.Minute, 5000)
-```
-
-### 4. Cache Invalidation
+### Cache Invalidation
 
 ```go
 // Delete cache when data changes

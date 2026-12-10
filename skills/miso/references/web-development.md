@@ -324,7 +324,7 @@ Use `valid` tags for request validation:
 ```go
 type MyReq struct {
     Name     string `valid:"maxLen:10,notEmpty:Name is required"`
-    Count    int    `valid:"positive:Count must be positive"`
+    Count    int    `valid:"positive"`
     Type     string `valid:"member:PUBLIC|PROTECTED|PRIVATE"`
     Optional *Child `valid:"notNil,validated"`
 }
@@ -334,12 +334,14 @@ type Child struct {
 }
 ```
 
-Validation automatically runs before handler execution. Validation errors return a generic error with the first validation failure:
+For `notEmpty` and `notNil` the text after the rule is a custom message; other rules take a
+parameter, not a message (see [validation.md](validation.md)). Validation automatically runs
+before handler execution and returns a generic error with the first validation failure:
 
 ```json
 {
   "errorCode": "XXXX",
-  "msg": "name Name is required",
+  "msg": "Name is required",
   "error": true,
   "data": null
 }
@@ -564,60 +566,27 @@ func customMiddleware() gin.HandlerFunc {
 
 ## HTTP Client
 
-### Basic Usage
+### Basic Requests
+
+One builder chain covers GET, POST and header/query options:
 
 ```go
-import "github.com/curtisnewbie/miso/miso"
+import (
+    "github.com/curtisnewbie/miso/miso"
+    "github.com/curtisnewbie/miso/errs"
+)
 
 var resp Data
 err := miso.NewClient(rail, "https://api.example.com/data").
+    AddHeader("Authorization", "Bearer token"). // optional
+    AddQuery("page", "1").                      // optional
     Require2xx().
-    Get().
+    Get().          // or PostJson(payload) to send a JSON body
     Json(&resp)
 
 if err != nil {
-    rail.Errorf("Request failed: %v", err)
-    return
-}
-
-rail.Infof("Response: %v", resp)
-```
-
-### POST JSON Request
-
-```go
-import "github.com/curtisnewbie/miso/errs"
-
-var result Result
-err := miso.NewClient(rail, "https://api.example.com/data").
-    Require2xx().
-    PostJson(payload).
-    Json(&result)
-
-if err != nil {
     return errs.Wrapf(err, "HTTP request failed")
 }
-```
-
-### Request with Headers and Query Params
-
-```go
-import "github.com/curtisnewbie/miso/errs"
-
-var data Data
-err := miso.NewClient(rail, "https://api.example.com/data").
-    AddHeader("Authorization", "Bearer token").
-    AddQuery("page", "1").
-    AddQuery("size", "10").
-    Require2xx().
-    Get().
-    Json(&data)
-
-if err != nil {
-    return errs.Wrapf(err, "HTTP request failed")
-}
-
-// resp.StatusCode, resp.RespHeader also available
 ```
 
 ### Dynamic Client with Service Discovery
@@ -627,7 +596,6 @@ import "github.com/curtisnewbie/miso/errs"
 
 var resp Data
 err := miso.NewDynClient(rail, "/api/data", "user-vault").
-    Require2xx().
     Get().
     Json(&resp)
 
@@ -661,8 +629,8 @@ resp := miso.NewClient(rail, "https://api.example.com/data").
 // Route through an HTTP proxy
 miso.NewClient(rail, "https://api.example.com/data").WithProxy("http://proxy:8080")
 
-// Per-request service discovery (like NewDynClient)
-miso.NewClient(rail, "https://api.example.com/data").EnableServiceDiscovery("user-vault")
+// Per-request service discovery (like NewDynClient) — the URL stays relative
+miso.NewClient(rail, "/api/data").EnableServiceDiscovery("user-vault")
 
 // Attach trace headers manually for downstream calls
 miso.NewClient(rail, "https://api.example.com/data").EnableTracing()
@@ -683,75 +651,22 @@ err := miso.NewClient(rail, "https://api.example.com/upload").
     Json(&resp)
 
 // Response inspection without JSON
-tr := miso.NewClient(rail, "https://api.example.com/data").Require2xx().Get()
-if tr.Ok() != nil { /* not 2xx */ }
-if tr.Is2xx() { /* 2xx */ }
-data, err := tr.JsonStr(&resp) // returns raw JSON string too
+tr := miso.NewClient(rail, "https://api.example.com/data").Get()
+if !tr.Is2xx() { /* non-2xx: inspect tr.StatusCode, body via tr.Str() */ }
+status := tr.StatusCode             // and tr.RespHeader (http.Header)
+data, err := tr.JsonStr(&resp)      // returns raw JSON string too; reads and closes the body
 n, err := tr.WriteToFile("download.bin") // save response body to file
 ```
 
+`Ok()` closes the body and returns `tr.Err` — a transport error, or the `HttpError` that
+`Require2xx()` stored. Without `Require2xx()`, a non-2xx response leaves `tr.Err` nil, so test the
+status with `Is2xx()` or `StatusCode`; both read nothing, so `Json`/`Str` still work afterwards.
+
 ## HTTP Reverse Proxy
 
-Proxy requests to backend servers, with filter chains for auth/rate limiting/metrics.
-
-```go
-// Static target: proxy /proxy/** to localhost:8081
-miso.NewHttpProxy("/proxy", func(rail miso.Rail, proxyPath string) (string, error) {
-    return "http://localhost:8081" + proxyPath, nil
-})
-```
-
-**Gateway pattern with service discovery** — route `/{serviceName}/path` to a registered service:
-
-```go
-miso.NewHttpProxy("/", miso.NewDynProxyTargetResolver())
-```
-
-**Filters** (run in registration order):
-
-```go
-p := miso.NewHttpProxy("/proxy", resolver)
-
-// Path-scoped filter
-p.AddPathFilter([]string{"/admin/**"}, func(pc *miso.ProxyContext, next func()) {
-    // ... auth check, then next()
-})
-
-// Whitelist + auth check for the whole proxy
-p.AddAccessFilter(func() []string { return whitelistPatterns },
-    func(pc *miso.ProxyContext) (statusCode int, ok bool) { return 0, checkAuth(pc) })
-
-// IP blacklist (returns fake 200 for blacklisted IPs)
-p.AddIPBlacklistFilter(func(ip string) bool { return isBlacklisted(ip) })
-
-// Request-time logging filter (exclude specific paths)
-p.AddReqTimeLogFilter(func(proxyPath string) bool { return proxyPath == "/health" })
-
-// Prometheus histogram metrics
-p.AddMetricsFilter(histogram, nil)
-
-// WebSocket upgrade auth via ?token=xxx query param
-p.AddWsAccessFilter(func() []miso.WsAccessFilterConfig {
-    return []miso.WsAccessFilterConfig{{
-        PathPatterns:  []string{"/ws/**"},
-        TokenQueryKey: "token",
-    }}
-}, func(token string, pc *miso.ProxyContext) (statusCode int, ok bool) {
-    return 0, validateWsToken(token)
-})
-```
-
-For config-driven ws auth, use a remote auth route with `token-query-key` + `body-map.token` in `AddConfDynAccessFilter` — no callback needed, the credential is read from the query param and forwarded to the downstream auth service in the request body.
-
-// Share state between filters via the proxy context
-pc.SetAttr("user", u)
-```
-
-**Notes:**
-- Must be called before server bootstrap
-- If `proxiedPath` is `/`, default health/prometheus/pprof/apidoc handlers are disabled and inbound trace propagation is turned off (the proxy is the entry point)
-- `ProxyTargetResolver` may return `miso.ProxyHttpStatusError`/`GatewayError` to respond with a specific status code
-- Default proxy client: 5s connect timeout, 30s response-header timeout, 100 max idle conns per host, 500 max conns per host
+`miso.NewHttpProxy` mounts a reverse proxy with a filter pipeline for access control, logging,
+metrics and debug handlers; register it before bootstrap. Full filter API, config-driven dynamic
+access and remote auth are in [http-proxy.md](http-proxy.md).
 
 ## Static Files
 

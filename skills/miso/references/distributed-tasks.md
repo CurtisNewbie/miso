@@ -185,14 +185,6 @@ import _ "github.com/curtisnewbie/miso/middleware/task"
 
 The middleware registers bootstrap callbacks automatically.
 
-## Performance Considerations
-
-- **Single goroutine architecture**: Uses one BRPopAny call to pull from all task queues, requiring only ONE Redis connection regardless of task count
-- **Efficient polling**: BRPopAny blocks up to 10s, reducing CPU usage compared to continuous polling
-- **Worker pool sizing**: Automatically calculated with `async.CalcPoolSize(12, 128, 1024)` based on system resources
-- **Stale task threshold**: 5s threshold prevents executing old tasks from queue
-- **Distributed locks**: Each task uses Redis lock (1s backoff) to prevent concurrent execution
-
 ## Differences from Local Scheduling
 
 | Feature | Local (`ScheduleCron`) | Distributed (`ScheduleDistributedTask`) |
@@ -228,6 +220,6 @@ err := task.ScheduleDistributedTask(miso.Job{
 
 ## References
 
-- Core docs: `/Users/zhuangyongjie/dev/git/miso/doc/dtask.md`
-- Implementation: `/Users/zhuangyongjie/dev/git/miso/middleware/task/task.go`
-- Schedule types: `/Users/zhuangyongjie/dev/git/miso/miso/schedule.go`
+- Core docs: `doc/dtask.md`
+- Implementation: `middleware/task/task.go`
+- Schedule types: `miso/schedule.go`

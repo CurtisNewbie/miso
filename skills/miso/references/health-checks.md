@@ -133,38 +133,6 @@ This filter:
 - Returns 200 if healthy, 503 if unhealthy
 - Rate-limits to once per second
 
-## Best Practices
-
-### 1. Component-Specific Health Checks
-
-Register health indicators for each critical component:
-
-```go
-// Database
-miso.AddHealthIndicator(miso.HealthIndicator{
-    Name: "MySQL",
-    CheckHealth: checkMySQLHealth,
-})
-
-// Cache
-miso.AddHealthIndicator(miso.HealthIndicator{
-    Name: "Redis",
-    CheckHealth: checkRedisHealth,
-})
-
-// Message Queue
-miso.AddHealthIndicator(miso.HealthIndicator{
-    Name: "RabbitMQ",
-    CheckHealth: checkRabbitMQHealth,
-})
-
-// External Services
-miso.AddHealthIndicator(miso.HealthIndicator{
-    Name: "Payment Gateway",
-    CheckHealth: checkPaymentGatewayHealth,
-})
-```
-
 ## Health Status Constants
 
 ```go

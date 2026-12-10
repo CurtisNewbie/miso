@@ -5,20 +5,7 @@ description: "Use the miso Go framework for backend microservices. Use when a pr
 
 # Miso Framework
 
-Component-based Go microservices framework with ordered bootstrap lifecycle, distributed tracing, and pluggable middleware architecture.
-
-## Core Concepts
-
-miso is a Go framework for building microservices with:
-
-- **Component Bootstrap** - Ordered component lifecycle (L1→L2→L3→L4) for clean initialization
-- **Distributed Tracing** - Rail context for request tracing and structured logging
-- **Distributed Tasks** - Cron-based scheduling with master-worker architecture using Redis
-- **Web Server** - Gin integration with automatic error handling and API documentation
-- **Database Middleware** - GORM integration with MySQL/SQLite support
-- **Configuration Management** - Viper-based config with type-safe property constants
-- **Error Handling** - Structured error types with context and stack traces
-- **HTTP Client** - Service discovery and HTTP client utilities
+Component-based Go microservices framework: ordered bootstrap lifecycle, Rail tracing, and pluggable middleware over Gin, GORM (MySQL/SQLite), Viper config, Redis, RabbitMQ/Kafka, cron tasks and Prometheus.
 
 ## Layering
 
@@ -64,77 +51,30 @@ package for DTOs is also common. See [cmd-tools.md](references/cmd-tools.md).
 
 ## Quick Reference
 
-**Rail (Tracing & Logging):** [rail.md](references/rail.md)
-- Rail creation, span lifecycle, trace propagation, logging methods
+Open the reference that matches the task.
 
-**Bootstrap (Component Lifecycle):** [bootstrap.md](references/bootstrap.md)
-- Order levels, component registration, lifecycle callbacks, shutdown hooks
-
-**Web Development:** [web-development.md](references/web-development.md)
-- Routing, API patterns, middleware, misoapi code generation
-
-**Database:** [database.md](references/database.md)
-- GORM usage, transactions, migrations, dbquery API, recommended default DDL schema
-
-**Configuration:** [configuration.md](references/configuration.md)
-- Viper-based config, property constants, default values
-
-**Error Handling:** [error-handling.md](references/error-handling.md)
-- Error types, wrapping, logging patterns with Rail
-
-**Distributed Tasks:** [distributed-tasks.md](references/distributed-tasks.md)
-- Cron scheduling, master-worker pattern, task queues, hooks
-
-**Service Discovery:** [service-discovery.md](references/service-discovery.md)
-- Nacos/Consul service registration, HTTP client with service discovery
-
-**HTTP Proxy:** [http-proxy.md](references/http-proxy.md)
-- HttpProxy reverse proxy, filter pipeline, AddConfDynAccessFilter config-driven dynamic access control (whitelist, bearer/basic/remote auth)
-
-**CLI Tools:** [cmd-tools.md](references/cmd-tools.md)
-- misogen, misoapi, misocurl, misopatch, misoconfig
-
-**Health Checks:** [health-checks.md](references/health-checks.md)
-- Health indicators, status monitoring
-
-**Deployment (plain binary):** [deployment.md](references/deployment.md)
-- `appctl` start/stop/restart/status by pidfile, graceful SIGTERM shutdown with timeout, detached logs, atomic binary replacement
-
-**Validation:** [validation.md](references/validation.md)
-- Struct validation rules, custom error messages, recursive validation
-
-**Performance Monitoring:** [performance-monitoring.md](references/performance-monitoring.md)
-- pprof profiling, FlightRecorder traces, gops inspection
-
-**Caching:** [caching.md](references/caching.md)
-- Local cache, TTL cache, Redis cache, cache patterns
-
-**Redis API:** [redis.md](references/redis.md)
-- Raw Redis operations, hash/list/set, distributed locks, scripting
-
-**Kafka:** [kafka.md](references/kafka.md)
-- Produce/consume messages, listener semantics, partition ordering, trace propagation
-
-**RabbitMQ:** [rabbitmq.md](references/rabbitmq.md)
-- Exchange/queue/binding registration, event bus, listeners and QoS, confirm-mode publishing, connection and consumer channel lifecycle, delayed redelivery
-
-**Asyncq:** [asyncq.md](references/asyncq.md)
-- Redis task queue on asynq, producer/consumer bootstrap split, Rail-first handlers, JSON enqueue helpers, trace envelope
-
-**Utility Middleware:** [middleware-utils.md](references/middleware-utils.md)
-- crypto, JWT, expr, Lua, money, ZooKeeper leader election
-
-**Util Packages:** [util.md](references/util.md)
-- atom.Time (always use instead of time.Time), json, strutil, slutil, retry, randutil, IDs, async, osutil, testutil, flags, excel, copyutil
-
-**Prometheus Metrics:** [prometheus.md](references/prometheus.md)
-- Histogram/Counter/HistogramVec/CounterVec constructors, client outbound metrics, HistTimer/VecTimer, scrape endpoint config, Push Gateway
-
-**Testing:** [testing.md](references/testing.md)
-- miso.PrepareTestEnv test bootstrap, conf.yml discovery, InTestEnv, database testing with transaction + rollback cleanup, testutil fixtures
-
-**Golang Coding Practice:** [golang-coding-practice.md](references/golang-coding-practice.md)
-- Defer close resources, never panic, compile regexp once, functional options, shutdown-aware tasks, lock-based concurrency protection
-
-**Code Review Checklist:** [code-review-checklist.md](references/code-review-checklist.md)
-- Repeated mistakes to walk through when reviewing a diff or PR: `rail` over `rail.Context()`, `errs` over `fmt.Errorf`, `ErrX.New()` over returning `ErrX`, `redis.Set` over `redis.GetRedis().Set`, `dbquery` over `GetMySQL().Raw`, `atom.Time` over `time.Time`, no panics in business code
+- **Rail** — tracing, logging, span lifecycle, trace propagation: [rail.md](references/rail.md)
+- **Bootstrap** — component order levels, registration, lifecycle callbacks, shutdown hooks: [bootstrap.md](references/bootstrap.md)
+- **Web** — routing, handlers, middleware, misoapi code generation: [web-development.md](references/web-development.md)
+- **Database** — GORM, transactions, migrations, dbquery, default DDL schema: [database.md](references/database.md)
+- **Configuration** — Viper props, constants, defaults: [configuration.md](references/configuration.md)
+- **Errors** — `errs` types, wrapping, Rail logging: [error-handling.md](references/error-handling.md)
+- **Distributed Tasks** — cron, master-worker, task queues, hooks: [distributed-tasks.md](references/distributed-tasks.md)
+- **Service Discovery** — Nacos/Consul registration, discovery HTTP client: [service-discovery.md](references/service-discovery.md)
+- **HTTP Proxy** — reverse proxy, filter pipeline, `AddConfDynAccessFilter` dynamic access (whitelist, bearer/basic/remote auth): [http-proxy.md](references/http-proxy.md)
+- **CLI Tools** — misogen, misoapi, misocurl, misopatch, misoconfig: [cmd-tools.md](references/cmd-tools.md)
+- **Health Checks** — indicators, status monitoring: [health-checks.md](references/health-checks.md)
+- **Deployment** — `appctl` start/stop/restart/status by pidfile, graceful SIGTERM shutdown with timeout, detached logs, atomic binary replacement: [deployment.md](references/deployment.md)
+- **Validation** — `valid` struct rules, custom messages, recursive: [validation.md](references/validation.md)
+- **Performance** — pprof, FlightRecorder, gops: [performance-monitoring.md](references/performance-monitoring.md)
+- **Caching** — LocalCache, TTLCache, Redis cache: [caching.md](references/caching.md)
+- **Redis** — raw ops, hash/list/set, distributed locks, scripting: [redis.md](references/redis.md)
+- **Kafka** — produce/consume, listener semantics, partition ordering, trace: [kafka.md](references/kafka.md)
+- **RabbitMQ** — exchange/queue/binding, event bus, listeners/QoS, confirm publish, redelivery: [rabbitmq.md](references/rabbitmq.md)
+- **Asyncq** — Redis task queue on asynq, producer/consumer split, JSON enqueue, trace envelope: [asyncq.md](references/asyncq.md)
+- **Utility Middleware** — crypto, JWT, expr, Lua, money, ZooKeeper leader election: [middleware-utils.md](references/middleware-utils.md)
+- **Util** — atom.Time (always over time.Time), json, strutil, slutil, retry, randutil, IDs, async, osutil, testutil, flags, excel, copyutil: [util.md](references/util.md)
+- **Prometheus** — Histogram/Counter/HistogramVec/CounterVec constructors, client metrics, timers, scrape config, Push Gateway: [prometheus.md](references/prometheus.md)
+- **Testing** — `PrepareTestEnv`, conf.yml discovery, transactional cleanup, testutil: [testing.md](references/testing.md)
+- **Go Practice** — defer close, never panic, compile regexp once, functional options, shutdown-aware tasks, locks: [golang-coding-practice.md](references/golang-coding-practice.md)
+- **Code Review** — recurring mistakes to walk in a diff (`rail` over `rail.Context()`, `errs` over `fmt.Errorf`, `ErrX.New()` over returning `ErrX`, `redis.Set` over `GetRedis().Set`, `dbquery` over `GetMySQL().Raw`, `atom.Time` over `time.Time`, no panics in business code): [code-review-checklist.md](references/code-review-checklist.md)

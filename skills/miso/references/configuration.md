@@ -13,9 +13,7 @@ Configuration management in miso using Viper with property constants and multipl
 - Environment Variables
 - Configuration in Bootstrap
 - Conditional Configuration
-- Configuration Best Practices
 - Configuration with misoconfig CLI
-- Configuration Tags (for code generation)
 - Accessing AppConfig
 - Type Conversion
 
@@ -258,14 +256,6 @@ func redisBootstrap(rail flow.Rail) error {
 }
 ```
 
-## Configuration Best Practices
-
-1. **Define constants** for all configuration properties at package level
-2. **Use meaningful names** with dot notation for nested properties
-3. **Set defaults** for optional configuration values
-4. **Validate configuration** in bootstrap phase
-5. **Document properties** using comments or code tags
-
 ## Configuration with misoconfig CLI
 
 miso framework provides `misoconfig` CLI command to automatically generate configuration documentation and handle default values.
@@ -365,22 +355,6 @@ func init() {
 Generate documentation:
 ```bash
 go run ./cmd/misoconfig -path doc/config.md
-```
-
-## Configuration Tags (for code generation)
-
-```go
-// misoconfig-section: Database Configuration
-
-// misoconfig-prop: db.host - Database server hostname
-const PropDBHost = "db.host"
-
-// misoconfig-prop: db.port - Database server port (default: 3306)
-const PropDBPort = "db.port"
-
-// misoconfig-default-start
-miso.SetDefProp(PropDBPort, 3306)
-// misoconfig-default-end
 ```
 
 ## Accessing AppConfig
