@@ -749,10 +749,10 @@ func ListRecords(rail miso.Rail, forEachPage func(v []Record) error) error {
 }
 ```
 
-`IterateAllByOffset2` resumes with `col1 >= last1 AND col2 > last2`, so it only covers the
-composite cursor correctly when `col2` increases as `col1` increases. Rows where `col1` advanced
-while `col2` went backwards are skipped. If the two columns are not monotonic together, page on
-one unique column instead.
+`IterateAllByOffset2` resumes from the composite cursor `col1 > last1 OR (col1 = last1 AND col2 > last2)`,
+matching the `col1, col2` ordering. It reads both values from the last row of each page, so `col2` need
+not increase as `col1` advances; the pair only has to be unique. Page on one unique column instead when
+`(col1, col2)` is not unique.
 
 ## Managed MySQL Connections
 

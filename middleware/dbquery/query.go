@@ -570,7 +570,9 @@ func (q *Query) Count() (int64, error) {
 	return n, errs.Wrap(tx.Error)
 }
 
-// Add multiple SET ? statements based on given struct / map value.
+// Add multiple SET ? statements based on given struct value.
+//
+// arg must be a struct or a pointer to a struct. Other values are ignored.
 //
 // UPDATE is not exected until one of [Query.Update] or [Query.UpdateAny] is called.
 func (q *Query) SetCols(arg any, cols ...string) *Query {
@@ -578,7 +580,9 @@ func (q *Query) SetCols(arg any, cols ...string) *Query {
 	return q
 }
 
-// Add multiple SET ? statements based on given struct / map value, ignore empty field.
+// Add multiple SET ? statements based on given struct value, ignore empty field.
+//
+// arg must be a struct or a pointer to a struct. Other values are ignored.
 //
 // UPDATE is not exected until one of [Query.Update] or [Query.UpdateAny] is called.
 func (q *Query) SetColsIgnoreEmpty(arg any, cols ...string) *Query {
@@ -1282,8 +1286,7 @@ func IterateAllByOffset2[V any, Offset1, Offset2 any](rail miso.Rail, db *gorm.D
 		if firstPage {
 			firstPage = false
 		} else {
-			q = q.Ge(p.OffsetCol1, offset1).
-				Gt(p.OffsetCol2, offset2)
+			q = q.Where("("+p.OffsetCol1+" > ? OR ("+p.OffsetCol1+" = ? AND "+p.OffsetCol2+" > ?))", offset1, offset1, offset2)
 		}
 		var l []V
 		err := q.ScanVal(&l)
