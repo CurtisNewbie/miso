@@ -40,6 +40,19 @@ What it does:
 
 Call it once per test (or in a `TestMain`/setup helper if you want to share the bootstrapped env across tests). It is not free — each call re-runs the full bootstrap, so prefer bootstrapping once per package when tests share the same config.
 
+## Handler Tests
+
+`PrepareTestEnv` does not start the web server, and the generated `RegisterApi` registers into miso's global registry without exposing it for readback. A handler test therefore builds its own `gin.Engine` with `miso.TraceMiddleware()` and mounts the routes it exercises, then drives them with `httptest`:
+
+```go
+engine := gin.New()
+engine.Use(miso.TraceMiddleware())
+decl := miso.HttpPost("/hello", miso.AutoHandler[HelloReq, HelloRes](Hello))
+engine.Handle(decl.Method, decl.Url, decl.Handler)
+```
+
+Building a declaration also appends it to miso's global registry, so build the set once per test process (a `sync.Once` helper). Keep the mounted table beside the handlers it mirrors: a path or method changed in its `misoapi-*` annotation but not in the test stays green.
+
 ## Test Configuration (conf.yml)
 
 `PrepareTestEnv` looks for `conf.yml` by walking up from the current working directory until it finds the project root (`go.mod`). Put a `conf.yml` at the project root (or in a directory above the test file) with the config your tests need:
