@@ -4,6 +4,7 @@ Writing tests that exercise the full miso framework (config, database, middlewar
 
 **Table of Contents:**
 - PrepareTestEnv
+- Handler Tests
 - Test Configuration (conf.yml)
 - Importing Middleware Packages
 - InTestEnv
@@ -42,16 +43,22 @@ Call it once per test (or in a `TestMain`/setup helper if you want to share the 
 
 ## Handler Tests
 
-`PrepareTestEnv` does not start the web server, and the generated `RegisterApi` registers into miso's global registry without exposing it for readback. A handler test therefore builds its own `gin.Engine` with `miso.TraceMiddleware()` and mounts the routes it exercises, then drives them with `httptest`:
+`PrepareTestEnv` does not start the web server, and the generated `RegisterApi` registers into
+miso's global registry without exposing it for readback. A handler test therefore builds its own
+`gin.Engine` with `miso.TraceMiddleware()` and mounts the routes it exercises, then drives them
+with `httptest`:
 
 ```go
+func Hello(inb *miso.Inbound, req HelloReq) (HelloRes, error)
+
 engine := gin.New()
 engine.Use(miso.TraceMiddleware())
 decl := miso.HttpPost("/hello", miso.AutoHandler[HelloReq, HelloRes](Hello))
 engine.Handle(decl.Method, decl.Url, decl.Handler)
 ```
 
-Building a declaration also appends it to miso's global registry, so build the set once per test process (a `sync.Once` helper). Keep the mounted table beside the handlers it mirrors: a path or method changed in its `misoapi-*` annotation but not in the test stays green.
+The mounted table restates each `misoapi-http` path, so it drifts silently: change it in the same
+commit as the annotation.
 
 ## Test Configuration (conf.yml)
 

@@ -19,12 +19,9 @@ Building web servers and RESTful APIs with miso using Gin integration.
 - Static Files
 - Configuration
 
-miso supports two ways to register HTTP endpoints:
-
-1. **Manual Registration** - Use `miso/web.go` functions like `HttpGet()`, `HttpPost()`, `AutoHandler()`
-2. **Auto Generation** - Use `misoapi` tool with `misoapi-*` comments to auto-generate endpoint registration code
-
-Choose the approach that fits your workflow. Both produce the same runtime behavior.
+miso registers HTTP endpoints from `misoapi-*` annotations on the handlers; the `misoapi` tool
+generates their registration into `RegisterApi`. A project without the tool hand-writes it with
+`HttpGet()`, `HttpPost()` and `AutoHandler()`.
 
 ## Handler Types
 
