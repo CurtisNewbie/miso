@@ -49,6 +49,7 @@ func PrepareTestEnv(t *testing.T) Rail {
 //	web.RegisterApi()
 //	engine := miso.TestRouter()
 func TestRouter() *gin.Engine {
+	gin.SetMode(gin.TestMode)
 	engine := gin.New()
 	engine.Use(TraceMiddleware())
 	mountRegisteredRoutes(engine, false)
