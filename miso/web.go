@@ -242,6 +242,19 @@ func startNetHttpServer(rail Rail, addr string, router http.Handler) error {
 	return nil
 }
 
+// record marks lazy routes for GetHttpRoutes during server bootstrap; tests mount without recording.
+func mountRegisteredRoutes(engine *gin.Engine, record bool) {
+	for _, registerRoute := range routeRegistars {
+		registerRoute(engine)
+	}
+	for _, lrr := range lazyRouteRegistars {
+		if record {
+			recordHttpServerRoute(lrr.Url, lrr.Method, lrr.Extras...)
+		}
+		engine.Handle(lrr.Method, lrr.Url, lrr.Handler)
+	}
+}
+
 // Register http routes on gin.Engine
 func registerServerRoutes(rail Rail, engine *gin.Engine) error {
 	if err := beforeRouteRegister.ForEachErr(func(t func(Rail) error) (stop bool, err error) {
@@ -257,15 +270,8 @@ func registerServerRoutes(rail Rail, engine *gin.Engine) error {
 		noRouteHandler(ctx, rail)
 	})
 
-	// register custom routes
-	for _, registerRoute := range routeRegistars {
-		registerRoute(engine)
-	}
+	mountRegisteredRoutes(engine, true)
 	routeRegistars = nil
-
-	for _, lrr := range lazyRouteRegistars {
-		lrr.build(engine)
-	}
 	lazyRouteRegistars = nil
 
 	logRoutes := GetPropBool(PropServerLogRoutes)
@@ -608,12 +614,6 @@ type LazyRouteDecl struct {
 
 	RegisterFunc func(extra ...pair.Pair[string, any])
 	Extras       []pair.Pair[string, any]
-}
-
-// Build endpoint.
-func (g *LazyRouteDecl) build(engine *gin.Engine) {
-	recordHttpServerRoute(g.Url, g.Method, g.Extras...)
-	engine.Handle(g.Method, g.Url, g.Handler)
 }
 
 func (g *LazyRouteDecl) Prepend(baseUrl string) {

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/curtisnewbie/miso/util/osutil"
+	"github.com/gin-gonic/gin"
 )
 
 // Prepare Test Environment
@@ -39,6 +40,19 @@ func PrepareTestEnv(t *testing.T) Rail {
 	App().fullyBoostrapped.Store(true)
 
 	return rail
+}
+
+// TestRouter builds a *gin.Engine with TraceMiddleware and every route registered through the Http* functions (including generated RegisterApi and HttpAny). It does not start the server, run bootstrap callbacks or add health/debug/auth routes, and it leaves the route registry intact so it can be called per test.
+//
+// Call the generated RegisterApi once per process, then call TestRouter in each test:
+//
+//	web.RegisterApi()
+//	engine := miso.TestRouter()
+func TestRouter() *gin.Engine {
+	engine := gin.New()
+	engine.Use(TraceMiddleware())
+	mountRegisteredRoutes(engine, false)
+	return engine
 }
 
 func tryFindTestConfFile(rail Rail, t *testing.T) string {

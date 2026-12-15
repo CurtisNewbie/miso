@@ -43,22 +43,30 @@ Call it once per test (or in a `TestMain`/setup helper if you want to share the 
 
 ## Handler Tests
 
-`PrepareTestEnv` does not start the web server, and the generated `RegisterApi` registers into
-miso's global registry without exposing it for readback. A handler test therefore builds its own
-`gin.Engine` with `miso.TraceMiddleware()` and mounts the routes it exercises, then drives them
-with `httptest`:
+`PrepareTestEnv` does not start the web server. To test the routes the app registers, call the
+generated `RegisterApi` once per process (e.g. in the test setup or `PrepareWebServer`), then build
+an engine in each test with `miso.TestRouter()` and drive it with `httptest`:
 
 ```go
-func Hello(inb *miso.Inbound, req HelloReq) (HelloRes, error)
+func TestMain(m *testing.M) {
+    web.RegisterApi()
+    os.Exit(m.Run())
+}
 
-engine := gin.New()
-engine.Use(miso.TraceMiddleware())
-decl := miso.HttpPost("/hello", miso.AutoHandler[HelloReq, HelloRes](Hello))
-engine.Handle(decl.Method, decl.Url, decl.Handler)
+func TestHello(t *testing.T) {
+    engine := miso.TestRouter()
+
+    rec := httptest.NewRecorder()
+    req := httptest.NewRequest(http.MethodPost, "/hello", bytes.NewReader(body))
+    engine.ServeHTTP(rec, req)
+}
 ```
 
-The mounted table restates each `misoapi-http` path, so it drifts silently: change it in the same
-commit as the annotation.
+`TestRouter` returns a fresh `gin.Engine` with `TraceMiddleware()` and every route registered
+through the `Http*` functions, including `HttpAny` and the lazy declarations from `RegisterApi`. It
+does not start the server, run bootstrap callbacks or add health, debug or auth routes. It leaves
+the route registry intact, so repeated calls return equivalent engines; call `RegisterApi` only
+once, before the first `TestRouter()` call.
 
 ## Test Configuration (conf.yml)
 
