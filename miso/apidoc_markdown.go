@@ -104,6 +104,18 @@ func GenMarkDownDoc(hr []HttpRouteDoc, pd []PipelineDoc, opts MarkdownOpt) strin
 				b.WriteString(q.Desc)
 			}
 		}
+		if len(r.MultipartFiles) > 0 {
+			b.WriteRune('\n')
+			b.WriteString("- Multipart Form:")
+			for _, mf := range r.MultipartFiles {
+				b.WriteRune('\n')
+				b.WriteString(strutil.Spaces(2))
+				b.WriteString("- \"")
+				b.WriteString(mf.Name)
+				b.WriteString("\": ")
+				b.WriteString(mf.Desc)
+			}
+		}
 		if len(r.JsonRequestDesc.Fields) > 0 {
 			b.WriteRune('\n')
 			b.WriteString("- JSON Request:")
@@ -266,7 +278,14 @@ func GenRouteCurl(d HttpRouteDoc, port string) string {
 		sl.Printlnf("-H '%s: '", h.Name)
 	}
 
-	if len(d.JsonRequestDesc.Fields) > 0 {
+	if len(d.MultipartFiles) > 0 {
+		for _, mf := range d.MultipartFiles {
+			if strings.TrimSpace(mf.Name) == "" {
+				continue
+			}
+			sl.Printlnf("-F '%s=@<path>'", mf.Name)
+		}
+	} else if len(d.JsonRequestDesc.Fields) > 0 {
 		sl.Printlnf("-H 'Content-Type: application/json'")
 
 		jm := map[string]any{}

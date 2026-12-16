@@ -75,6 +75,7 @@ const (
 	tagQueryDocV2   = "query"
 	tagHeaderDocV2  = "header"
 	tagJsonRespType = "json-resp-type"
+	tagMultipart    = "multipart"
 )
 
 const (
@@ -204,6 +205,7 @@ func main() {
 		printlnf("  misoapi-ngtable                                                     // generate angular table code")
 		printlnf("  misoapi-raw                                                         // raw endpoint without auto request/response json handling")
 		printlnf("  misoapi-json-resp-type: MyResp                                      // json response type (struct), for raw api only")
+		printlnf("  misoapi-multipart: file: uploaded file                              // multipart/form-data file field, for raw upload api only")
 		printlnf("  misoapi-ignore                                                      // ignored by misoapi")
 		printlnf("")
 		printlnf("Important:\n")
@@ -649,6 +651,7 @@ type ApiDecl struct {
 	Flags       hash.Set[string]
 
 	JsonRespType string
+	Multipart    []Pair
 	Imports      hash.Set[string]
 }
 
@@ -659,6 +662,7 @@ func (d ApiDecl) countExtraLines() int {
 	}
 	n += len(d.Header)
 	n += len(d.Query)
+	n += len(d.Multipart)
 	if d.FuncName != "" {
 		n++
 	}
@@ -924,6 +928,15 @@ func genGoApiRegister(dec []ApiDecl, baseIndent int, imports hash.Set[string]) (
 			w.NoIndWritef(".\n")
 			w.NoLbWritefWhen(extraLines > 0, "DocQueryParam(\"%v\", \"%v\")", dh.K, dh.V)
 		}
+		for _, mf := range d.Multipart {
+			extraLines--
+			w.NoIndWritef(".\n")
+			val := mf.K
+			if mf.V != "" {
+				val = mf.K + ": " + mf.V
+			}
+			w.NoLbWritefWhen(extraLines > 0, "Extra(\"%v\", \"%v\")", "miso-MultipartFile", val)
+		}
 		if i < len(dec)-1 {
 			w.NoIndWritef("\n")
 		}
@@ -960,6 +973,14 @@ func BuildApiDecl(tags []MisoApiTag) (ApiDecl, bool) {
 			ad.Header = append(ad.Header, kv)
 		case tagJsonRespType:
 			ad.JsonRespType = t.Body
+		case tagMultipart:
+			kv, hasDesc := t.BodyKV()
+			if !hasDesc {
+				kv.V = ""
+			}
+			if !strutil.IsBlankStr(kv.K) {
+				ad.Multipart = append(ad.Multipart, kv)
+			}
 		default:
 			if flagTags.Has(t.Command) {
 				ad.Flags.Add(t.Command)

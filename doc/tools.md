@@ -69,6 +69,7 @@ $ misoapi -h
 #   misoapi-ngtable                                                     // generate angular table code
 #   misoapi-raw                                                         // raw endpoint without auto request/response json handling
 #   misoapi-json-resp-type: MyResp                                      // json response type (struct), for raw api only
+#   misoapi-multipart: file: uploaded file                              // multipart/form-data file field, for raw upload api only
 #   misoapi-ignore                                                      // ignored by misoapi
 #
 # Important:

@@ -132,6 +132,7 @@ Place these comments above your API handler functions:
 // misoapi-header: Authorization: bearer authorization token
 // misoapi-raw
 // misoapi-json-resp-type: UserListResp
+// misoapi-multipart: file: uploaded file
 // misoapi-ignore
 func GetUsers(inb *miso.Inbound) ([]User, error) {
     // implementation
@@ -150,6 +151,7 @@ func GetUsers(inb *miso.Inbound) ([]User, error) {
 | `misoapi-header` | Header parameter documentation | `Authorization: bearer token` |
 | `misoapi-raw` | Raw endpoint without auto JSON handling | (no value) |
 | `misoapi-json-resp-type` | JSON response type for raw API | `UserListResp` |
+| `misoapi-multipart` | Multipart/form-data file field for raw upload API | `file: uploaded file` |
 | `misoapi-ignore` | Exclude from misoapi generation | (no value) |
 | `misoapi-ngtable` | Generate Angular table code | (no value) |
 

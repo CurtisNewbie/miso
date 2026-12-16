@@ -334,6 +334,22 @@ func init() {
 	}
 }
 
+func TestParseFile_ChainedExtraLiteralKey(t *testing.T) {
+	ep := parseSingle(t, `package test
+import "github.com/curtisnewbie/miso/miso"
+func init() {
+	miso.HttpPost("/api/v1", miso.RawHandler(
+		func(inb *miso.Inbound) {},
+	)).Extra("miso-MultipartFile", "file: uploaded image")
+}`)
+	if len(ep.Extras) != 1 {
+		t.Fatalf("Extras len = %d, want 1", len(ep.Extras))
+	}
+	if ep.Extras[0].Left != "miso-MultipartFile" || ep.Extras[0].Right != "file: uploaded image" {
+		t.Errorf("Extra[0] = %q/%q, want %q/%q", ep.Extras[0].Left, ep.Extras[0].Right, "miso-MultipartFile", "file: uploaded image")
+	}
+}
+
 func TestParseFile_DocJsonReq(t *testing.T) {
 	ep := parseSingle(t, `package test
 import "github.com/curtisnewbie/miso/miso"

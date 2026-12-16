@@ -267,6 +267,25 @@ func TestHasExtra(t *testing.T) {
 	}
 }
 
+func TestExtractMultipartFiles(t *testing.T) {
+	extras := []pair.StrPair{
+		{Left: "miso-MultipartFile", Right: "file: uploaded image"},
+		{Left: "miso.ExtraMultipartFile", Right: "thumb"},
+		{Left: "miso.ExtraName", Right: "Upload"},
+		{Left: "miso-MultipartFile", Right: " : ignored"},
+	}
+	fields := extractMultipartFiles(extras)
+	if len(fields) != 2 {
+		t.Fatalf("len = %d, want 2: %+v", len(fields), fields)
+	}
+	if fields[0].Name != "file" || fields[0].Desc != "uploaded image" {
+		t.Errorf("fields[0] = %+v, want file/uploaded image", fields[0])
+	}
+	if fields[1].Name != "thumb" || fields[1].Desc != "" {
+		t.Errorf("fields[1] = %+v, want thumb/empty", fields[1])
+	}
+}
+
 // === Integration test: BuildManualRouteDocs on demo/appdemo ===
 
 // findDoc returns the HttpRouteDoc matching method and url, or nil.

@@ -97,6 +97,7 @@ type HttpRouteDoc struct {
 	Resource                string           // the documented resource that the route should be bound to (metadata).
 	Headers                 []ParamDoc       // the documented header parameters that will be used by the endpoint (metadata).
 	QueryParams             []ParamDoc       // the documented query parameters that will used by the endpoint (metadata).
+	MultipartFiles          []ParamDoc       // the documented multipart/form-data file fields that will be used by the endpoint (metadata).
 	JsonRequestValue        *reflect.Value   // reflect.Value of json request object
 	JsonRequestDesc         TypeDesc         // the documented json request type that is expected by the endpoint (metadata).
 	JsonResponseValue       *reflect.Value   // reflect.Value of json response object

@@ -502,6 +502,7 @@ func BuildManualRouteDocs(files []SourceFile, modName string, l Logger, preloade
 				}
 
 				extractRequestParams(&doc, ep, pkg)
+				doc.MultipartFiles = append(doc.MultipartFiles, extractMultipartFiles(ep.Extras)...)
 
 				if ep.ResponseRef != nil {
 					ref := *ep.ResponseRef
@@ -733,17 +734,38 @@ func lookupTagParams(typeName string, pkg *types.Package, tagKey string) []miso.
 	return params
 }
 
+func resolveExtraKey(left string) string {
+	// Sourceparser stores selector form "miso.ExtraXxx" for constants and the
+	// literal value for string keys. Both map to the runtime constant value.
+	if strings.HasPrefix(left, "miso.Extra") {
+		return "miso-" + strings.TrimPrefix(left, "miso.Extra")
+	}
+	return left
+}
+
+func extractMultipartFiles(extras []pair.StrPair) []miso.ParamDoc {
+	var fields []miso.ParamDoc
+	for _, ex := range extras {
+		if resolveExtraKey(ex.Left) != miso.ExtraMultipartFile {
+			continue
+		}
+		name, desc, _ := strings.Cut(strings.TrimSpace(ex.Right), ":")
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		fields = append(fields, miso.ParamDoc{Name: name, Desc: strings.TrimSpace(desc)})
+	}
+	return fields
+}
+
 // The sourceparser stores AST selector expressions (e.g., "miso.ExtraNgTable"),
 // but the runtime constant values use a different format (e.g., "miso-NgTable").
 // This function converts the selector form to the constant form for comparison.
 func hasExtra(extras []pair.StrPair, extraConst string) bool {
 	for _, ex := range extras {
-		// Sourceparser stores "miso.ExtraXxx", runtime uses "miso-Xxx"
-		if strings.HasPrefix(ex.Left, "miso.Extra") {
-			resolved := "miso-" + strings.TrimPrefix(ex.Left, "miso.Extra")
-			if resolved == extraConst {
-				return true
-			}
+		if resolveExtraKey(ex.Left) == extraConst {
+			return true
 		}
 	}
 	return false

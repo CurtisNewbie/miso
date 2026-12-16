@@ -30,16 +30,17 @@ import (
 )
 
 const (
-	ExtraName         = "miso-Name"
-	ExtraDesc         = "miso-Desc"
-	ExtraScope        = "miso-Scope"
-	ExtraResource     = "miso-Resource"
-	ExtraQueryParam   = "miso-QueryParam"
-	ExtraHeaderParam  = "miso-HeaderParam"
-	ExtraJsonRequest  = "miso-JsonRequest"
-	ExtraJsonResponse = "miso-JsonResponse"
-	ExtraNgTable      = "miso-NgTable"
-	ExtraNoDoc        = "miso-NoDoc"
+	ExtraName          = "miso-Name"
+	ExtraDesc          = "miso-Desc"
+	ExtraScope         = "miso-Scope"
+	ExtraResource      = "miso-Resource"
+	ExtraQueryParam    = "miso-QueryParam"
+	ExtraHeaderParam   = "miso-HeaderParam"
+	ExtraJsonRequest   = "miso-JsonRequest"
+	ExtraJsonResponse  = "miso-JsonResponse"
+	ExtraMultipartFile = "miso-MultipartFile"
+	ExtraNgTable       = "miso-NgTable"
+	ExtraNoDoc         = "miso-NoDoc"
 
 	ScopePublic    = "PUBLIC"
 	ScopeProtected = "PROTECTED"

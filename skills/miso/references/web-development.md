@@ -106,6 +106,7 @@ type CreateUserRes struct {
 | `misoapi-ngtable` | Generate Angular table code |
 | `misoapi-raw` | Raw endpoint without auto JSON handling |
 | `misoapi-json-resp-type` | Custom response type (for raw endpoints) |
+| `misoapi-multipart` | Multipart/form-data file field for raw upload endpoints (`name: description`) |
 | `misoapi-ignore` | Ignore this function |
 
 ### Where to Register Endpoints
